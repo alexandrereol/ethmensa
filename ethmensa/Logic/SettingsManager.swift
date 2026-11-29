@@ -148,8 +148,12 @@ class SettingsManager: ObservableObject, @unchecked Sendable {
             self.priceType = .all
         }
         notifications = udf.bool(forKey: Prefix.appSettings.udfKey(for: .notifications))
+        let preferCloud = udf.bool(forKey: Prefix.appSettings.udfKey(for: .cloudKitForSettings))
+        cloudkitForSettings = preferCloud
         let udf = udf, kvs = kvs
-        let stored = { (key: UDKVSKeys) in Self.storedValue(for: key, udf: udf, kvs: kvs) }
+        let stored = { (key: UDKVSKeys) in
+            Self.storedValue(for: key, udf: udf, kvs: kvs, preferCloud: preferCloud)
+        }
         notificationsSound = stored(.notificationsSound) as? String ?? "default"
         if let sortByRaw = stored(.sortBy) as? String,
            let sortBy = SortType(rawValue: sortByRaw) {
@@ -176,9 +180,6 @@ class SettingsManager: ObservableObject, @unchecked Sendable {
         } else {
             self.mensaLocationType = .all
         }
-        cloudkitForSettings = udf.bool(
-            forKey: Prefix.appSettings.udfKey(for: .cloudKitForSettings)
-        )
         showAllergens = stored(.showAllergens) as? Bool ?? false
         if let allergensRaw = stored(.allergens) as? [String] {
             self.allergens = allergensRaw.compactMap { Allergen(rawValue: $0) }
@@ -269,18 +270,22 @@ class SettingsManager: ObservableObject, @unchecked Sendable {
 #endif
     }
 
-    /// Reads a setting that syncs through iCloud: the iCloud key-value store's value if it has one, else the local
-    /// copy in the app-group `UserDefaults`.
+    /// Reads a setting that syncs through iCloud from the iCloud key-value store or the local copy in the app-group
+    /// `UserDefaults`, whichever has a value. With iCloud sync on, the key-value store comes first, so changes made on
+    /// other devices win; with it off, the local copy does.
     ///
     /// Without an iCloud account the key-value store keeps nothing across launches, so the local copy is what makes
     /// these settings survive a relaunch.
     private static func storedValue(
         for key: UDKVSKeys,
         udf: UserDefaults,
-        kvs: NSUbiquitousKeyValueStore
+        kvs: NSUbiquitousKeyValueStore,
+        preferCloud: Bool
     ) -> Any? {
         let key = Prefix.appSettings.udfKey(for: key)
-        return kvs.object(forKey: key) ?? udf.object(forKey: key)
+        return preferCloud
+            ? kvs.object(forKey: key) ?? udf.object(forKey: key)
+            : udf.object(forKey: key) ?? kvs.object(forKey: key)
     }
 
     /// Stores a setting that syncs through iCloud, in the app-group `UserDefaults` and in the iCloud key-value store.
