@@ -133,7 +133,7 @@ class SettingsNotificationsViewModel: NSObject, ObservableObject {
             @unknown default:
                 setLocationToggleBack()
                 await MainActor.run {
-                    locationDeniedAlertShown = true
+                    locationNotSupportedAlertShown = true
                 }
             }
         } else {
