@@ -140,8 +140,17 @@ struct MealCellView: View {
                         .cornerRadius(10)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel(photoAccessibilityLabel)
                 }
             }
+        }
+
+        /// The thumbnail has no text, so VoiceOver otherwise skips the button and the fullscreen photo is unreachable
+        private var photoAccessibilityLabel: Text {
+            if let name = meal.name?.trimmingCharacters(in: .whitespaces), !name.isEmpty {
+                return Text("PHOTO_OF_\(name)")
+            }
+            return Text("PHOTO")
         }
     }
 
