@@ -152,7 +152,9 @@ class SettingsNotificationsViewModel: NSObject, ObservableObject {
 #if !os(visionOS)
 extension SettingsNotificationsViewModel: @preconcurrency CLLocationManagerDelegate {
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
-        if loadedLocationPermission {
+        // Only re-check while the toggle is on: a change made in system Settings while it's off
+        // must neither turn location-based notifications on nor show the permission alert.
+        if loadedLocationPermission, location {
             Task {
                 try? await locationChange(true)
             }

@@ -80,8 +80,8 @@ struct SettingsNotificationsView: View {
                             .tint(.accent)
                             .permissionAlerts(
                                 localizedDeniedPermission: .init(localized: "LOCATION"),
-                                deniedShown: $viewModel.notificationDeniedAlertShown,
-                                notSupportedShown: $viewModel.notificationNotSupportedAlertShown,
+                                deniedShown: $viewModel.locationDeniedAlertShown,
+                                notSupportedShown: $viewModel.locationNotSupportedAlertShown,
                                 deniedSettingsAction: {
                                     viewModel.deniedAction()
                                 }
