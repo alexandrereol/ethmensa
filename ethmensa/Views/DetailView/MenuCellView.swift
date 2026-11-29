@@ -52,13 +52,9 @@ struct MealCellView: View {
             meal.meatType?.compactMap(\.imageAndColor) ?? []
         }
 
-        private var title: String {
-            meal.displayTitle ?? .init(localized: "MENU")
-        }
-
         var body: some View {
             HStack {
-                Text(title)
+                Text(meal.displayTitle)
                     .bold()
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
