@@ -76,8 +76,8 @@ extension View {
     ) -> some View {
         self.modifier(
             SettingsPermissionAlertModifiers(
-                deniedShown: notSupportedShown,
-                notSupportedShown: deniedShown,
+                deniedShown: deniedShown,
+                notSupportedShown: notSupportedShown,
                 localizedDeniedPermission: localizedDeniedPermission,
                 deniedSettingsAction: deniedSettingsAction
             )
