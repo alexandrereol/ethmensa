@@ -26,9 +26,7 @@ import UserNotifications
 import CoreLocation
 #endif
 
-// swiftlint:disable:next orphaned_doc_comment
 /// Responsible for managing the settings of the application.
-// swiftlint:disable:next type_body_length
 class SettingsManager: ObservableObject, @unchecked Sendable {
     /// A singleton instance of `SettingsManager` to manage mensa data.
     ///
@@ -150,64 +148,42 @@ class SettingsManager: ObservableObject, @unchecked Sendable {
             self.priceType = .all
         }
         notifications = udf.bool(forKey: Prefix.appSettings.udfKey(for: .notifications))
-        if let notificationsSound = kvs.string(
-            forKey: Prefix.appSettings.udfKey(for: .notificationsSound)
-        ) {
-            self.notificationsSound = notificationsSound
-        } else {
-            kvs.set("default", forKey: Prefix.appSettings.udfKey(for: .notificationsSound))
-            self.notificationsSound = "default"
+        let preferCloud = udf.bool(forKey: Prefix.appSettings.udfKey(for: .cloudKitForSettings))
+        cloudkitForSettings = preferCloud
+        let udf = udf, kvs = kvs
+        let stored = { (key: UDKVSKeys) in
+            Self.storedValue(for: key, udf: udf, kvs: kvs, preferCloud: preferCloud)
         }
-        if let sortByRaw = kvs.string(forKey: Prefix.appSettings.udfKey(for: .sortBy)),
+        notificationsSound = stored(.notificationsSound) as? String ?? "default"
+        if let sortByRaw = stored(.sortBy) as? String,
            let sortBy = SortType(rawValue: sortByRaw) {
             self.sortBy = sortBy
         } else {
-            kvs.set(SortType.def.rawValue, forKey: Prefix.appSettings.udfKey(for: .sortBy))
             self.sortBy = .def
         }
-        if let array = kvs.array(forKey: Prefix.appSettings.udfKey(for: .notificationsTime)),
+        if let array = stored(.notificationsTime) as? [Int],
            array.count >= 2,
-           let hour = array[0] as? Int, let minute = array[1] as? Int,
-           let notificationsTime = Date.fromInt(hour: hour, minute: minute) {
+           let notificationsTime = Date.fromInt(hour: array[0], minute: array[1]) {
             self.notificationsTime = notificationsTime
         } else {
-            kvs.set([11, 0], forKey: Prefix.appSettings.udfKey(for: .notificationsTime))
             self.notificationsTime = .fromInt(hour: 11, minute: 0) ?? .now
         }
-        if let mensaShowTypeRaw = kvs.string(
-            forKey: Prefix.appSettings.udfKey(for: .mensaShowType)
-        ),
+        if let mensaShowTypeRaw = stored(.mensaShowType) as? String,
            let mensaShowType = MensaShowType(rawValue: mensaShowTypeRaw) {
             self.mensaShowType = mensaShowType
         } else {
-            kvs.set(
-                MensaShowType.all.rawValue,
-                forKey: Prefix.appSettings.udfKey(for: .mensaShowType)
-            )
             self.mensaShowType = .all
         }
-        if let mensaLocationTypeRaw = kvs.string(
-            forKey: Prefix.appSettings.udfKey(for: .campusType)
-        ),
+        if let mensaLocationTypeRaw = stored(.campusType) as? String,
            let mensaLocationType = Campus.CampusType(rawValue: mensaLocationTypeRaw) {
             self.mensaLocationType = mensaLocationType
         } else {
-            kvs.set(
-                Campus.CampusType.all.rawValue,
-                forKey: Prefix.appSettings.udfKey(for: .campusType)
-            )
             self.mensaLocationType = .all
         }
-        cloudkitForSettings = udf.bool(
-            forKey: Prefix.appSettings.udfKey(for: .cloudKitForSettings)
-        )
-        showAllergens = kvs.bool(forKey: Prefix.appSettings.udfKey(for: .showAllergens))
-        if let allergensRaw = kvs.array(
-            forKey: Prefix.appSettings.udfKey(for: .allergens)
-        ) as? [String] {
+        showAllergens = stored(.showAllergens) as? Bool ?? false
+        if let allergensRaw = stored(.allergens) as? [String] {
             self.allergens = allergensRaw.compactMap { Allergen(rawValue: $0) }
         } else {
-            udf.set([], forKey: Prefix.appSettings.udfKey(for: .allergens))
             self.allergens = []
         }
         setupCombine()
@@ -265,39 +241,19 @@ class SettingsManager: ObservableObject, @unchecked Sendable {
             )
         }.store(in: &subscribers)
         $notificationsSound.sink { newValue in
-            self.kvs.set(
-                newValue,
-                forKey: Prefix.appSettings.udfKey(for: .notificationsSound)
-            )
-            self.synchronize()
+            self.store(newValue, for: .notificationsSound)
         }.store(in: &subscribers)
         $sortBy.sink { newValue in
-            self.kvs.set(
-                newValue.rawValue,
-                forKey: Prefix.appSettings.udfKey(for: .sortBy)
-            )
-            self.synchronize()
+            self.store(newValue.rawValue, for: .sortBy)
         }.store(in: &subscribers)
         $notificationsTime.sink { newValue in
-            self.kvs.set(
-                [newValue.hour, newValue.minute],
-                forKey: Prefix.appSettings.udfKey(for: .notificationsTime)
-            )
-            self.synchronize()
+            self.store([newValue.hour, newValue.minute], for: .notificationsTime)
         }.store(in: &subscribers)
         $mensaShowType.sink { newValue in
-            self.kvs.set(
-                newValue.rawValue,
-                forKey: Prefix.appSettings.udfKey(for: .mensaShowType)
-            )
-            self.synchronize()
+            self.store(newValue.rawValue, for: .mensaShowType)
         }.store(in: &subscribers)
         $mensaLocationType.sink { newValue in
-            self.kvs.set(
-                newValue.rawValue,
-                forKey: Prefix.appSettings.udfKey(for: .campusType)
-            )
-            self.synchronize()
+            self.store(newValue.rawValue, for: .campusType)
         }.store(in: &subscribers)
         $cloudkitForSettings.sink { newValue in
             self.udf.set(
@@ -306,20 +262,38 @@ class SettingsManager: ObservableObject, @unchecked Sendable {
             )
         }.store(in: &subscribers)
         $showAllergens.sink { newValue in
-            self.kvs.set(
-                newValue,
-                forKey: Prefix.appSettings.udfKey(for: .showAllergens)
-            )
-            self.synchronize()
+            self.store(newValue, for: .showAllergens)
         }.store(in: &subscribers)
         $allergens.sink { newValue in
-            self.kvs.set(
-                newValue.map(\.rawValue),
-                forKey: Prefix.appSettings.udfKey(for: .allergens)
-            )
-            self.synchronize()
+            self.store(newValue.map(\.rawValue), for: .allergens)
         }.store(in: &subscribers)
 #endif
+    }
+
+    /// Reads a setting that syncs through iCloud from the iCloud key-value store or the local copy in the app-group
+    /// `UserDefaults`, whichever has a value. With iCloud sync on, the key-value store comes first, so changes made on
+    /// other devices win; with it off, the local copy does.
+    ///
+    /// Without an iCloud account the key-value store keeps nothing across launches, so the local copy is what makes
+    /// these settings survive a relaunch.
+    private static func storedValue(
+        for key: UDKVSKeys,
+        udf: UserDefaults,
+        kvs: NSUbiquitousKeyValueStore,
+        preferCloud: Bool
+    ) -> Any? {
+        let key = Prefix.appSettings.udfKey(for: key)
+        return preferCloud
+            ? kvs.object(forKey: key) ?? udf.object(forKey: key)
+            : udf.object(forKey: key) ?? kvs.object(forKey: key)
+    }
+
+    /// Stores a setting that syncs through iCloud, in the app-group `UserDefaults` and in the iCloud key-value store.
+    private func store(_ value: Any, for key: UDKVSKeys) {
+        let key = Prefix.appSettings.udfKey(for: key)
+        udf.set(value, forKey: key)
+        kvs.set(value, forKey: key)
+        synchronize()
     }
 
     /// Synchronizes the settings with the cloud if the `cloudkitForSettings` flag is enabled.
