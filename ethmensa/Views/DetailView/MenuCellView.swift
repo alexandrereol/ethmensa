@@ -68,8 +68,13 @@ struct MealCellView: View {
                     }
                     if let priceText = meal.price?.getString() {
                         // A zero-width space after each slash lets the prices wrap between
-                        // amounts instead of in the middle of one
-                        Text(priceText.replacingOccurrences(of: "/", with: "/\u{200B}"))
+                        // amounts instead of in the middle of one, and a no-break space keeps
+                        // the last amount together with its currency
+                        Text(
+                            priceText
+                                .replacingOccurrences(of: "/", with: "/\u{200B}")
+                                .replacingOccurrences(of: " ", with: "\u{00A0}")
+                        )
                             .font(.caption)
                             .fixedSize(horizontal: false, vertical: true)
                     }
