@@ -41,20 +41,40 @@ class Price: Identifiable {
         self.extern = extern
     }
 
-    /// Returns the price as a string according to user settings.
-    func getString() -> String {
-        let fullString = [
-            (student ?? 0).toCHFstring(),
-            (staff ?? 0).toCHFstring(),
-            (extern ?? 0).toCHFstring()
-        ].joined(separator: "/") + currencyString
-#if !APPCLIP
-        return switch SettingsManager.shared.priceType {
-        case .all: fullString
-        case .student: ([student, staff, extern].compactMap { $0 }.first?.toCHFstring() ?? "NaN") + currencyString
-        case .staff: ([staff, extern].compactMap { $0 }.first?.toCHFstring() ?? "NaN") + currencyString
-        case .external: (extern?.toCHFstring() ?? "NaN") + currencyString
+    /// Creates a price only if at least one of the given prices is above 0.
+    ///
+    /// Some menus come with no prices or prices of 0 (for example closed lines), and such a dish shows no price.
+    static func ifAny(
+        student: Double?,
+        staff: Double?,
+        extern: Double?
+    ) -> Price? {
+        let hasPrice = [student, staff, extern].contains { ($0 ?? 0) > 0 }
+        return hasPrice ? Price(student: student, staff: staff, extern: extern) : nil
+    }
+
+    /// Returns the price as a string according to user settings,
+    /// or `nil` if there is no price to show.
+    func getString() -> String? {
+        // A missing price or a price of 0 means there is no price for that group
+        let student = student.flatMap { $0 > 0 ? $0 : nil }
+        let staff = staff.flatMap { $0 > 0 ? $0 : nil }
+        let extern = extern.flatMap { $0 > 0 ? $0 : nil }
+        guard student != nil || staff != nil || extern != nil else {
+            return nil
         }
+        let fullString = [student, staff, extern]
+            .map { $0?.toCHFstring() ?? "–" }
+            .joined(separator: "/") + currencyString
+#if !APPCLIP
+        let price: Double?
+        switch SettingsManager.shared.priceType {
+        case .all: return fullString
+        case .student: price = student ?? staff ?? extern
+        case .staff: price = staff ?? extern
+        case .external: price = extern
+        }
+        return price.map { $0.toCHFstring() + currencyString }
 #else
         return fullString
 #endif
