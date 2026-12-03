@@ -30,15 +30,16 @@ class Price: Identifiable {
     /// The currency string.
     private let currencyString = " CHF"
 
+    /// Creates a price. A price of 0 or below means there is no price for that group and is stored as `nil`.
     init(
         student: Double? = nil,
         staff: Double? = nil,
         extern: Double? = nil
     ) {
         self.id = UUID()
-        self.student = student
-        self.staff = staff
-        self.extern = extern
+        self.student = student.flatMap { $0 > 0 ? $0 : nil }
+        self.staff = staff.flatMap { $0 > 0 ? $0 : nil }
+        self.extern = extern.flatMap { $0 > 0 ? $0 : nil }
     }
 
     /// Creates a price only if at least one of the given prices is above 0.
@@ -49,23 +50,21 @@ class Price: Identifiable {
         staff: Double?,
         extern: Double?
     ) -> Price? {
-        let hasPrice = [student, staff, extern].contains { ($0 ?? 0) > 0 }
-        return hasPrice ? Price(student: student, staff: staff, extern: extern) : nil
+        let price = Price(student: student, staff: staff, extern: extern)
+        return price.hasAny ? price : nil
+    }
+
+    /// Whether at least one group has a price.
+    var hasAny: Bool {
+        student != nil || staff != nil || extern != nil
     }
 
     /// Returns the price as a string according to user settings,
     /// or `nil` if there is no price to show.
     func getString() -> String? {
-        // A missing price or a price of 0 means there is no price for that group
-        let student = student.flatMap { $0 > 0 ? $0 : nil }
-        let staff = staff.flatMap { $0 > 0 ? $0 : nil }
-        let extern = extern.flatMap { $0 > 0 ? $0 : nil }
-        guard student != nil || staff != nil || extern != nil else {
+        guard hasAny else {
             return nil
         }
-        let fullString = [student, staff, extern]
-            .map { $0?.toCHFstring() ?? "–" }
-            .joined(separator: "/") + currencyString
 #if !APPCLIP
         let price: Double?
         switch SettingsManager.shared.priceType {
@@ -78,6 +77,13 @@ class Price: Identifiable {
 #else
         return fullString
 #endif
+    }
+
+    /// All three prices, with a dash for a group without a price.
+    private var fullString: String {
+        [student, staff, extern]
+            .map { $0?.toCHFstring() ?? "–" }
+            .joined(separator: "/") + currencyString
     }
 }
 
