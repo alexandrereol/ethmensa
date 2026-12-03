@@ -137,8 +137,7 @@ struct ZFVConverter {
         let staff = prices.first { $0.priceCategory?.externalId == "2" }?.amount.flatMap(Double.init)
         let extern = prices.first { $0.priceCategory?.externalId == "3" }?.amount.flatMap(Double.init)
         // Some dishes, such as the daily pasta, come with no prices or prices of 0
-        let hasPrice = [student, staff, extern].contains { ($0 ?? 0) > 0 }
-        let price = hasPrice ? Price(student: student, staff: staff, extern: extern) : nil
+        let price = Price.ifAny(student: student, staff: staff, extern: extern)
         var mealTypes: [MealType] = []
         if dish.isVegan == true {
             mealTypes.append(.vegan)

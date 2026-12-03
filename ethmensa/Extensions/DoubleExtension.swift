@@ -20,12 +20,8 @@ import Foundation
 extension Double {
     /// Converts the Double value to a formatted string representing Swiss Francs (CHF).
     ///
-    /// - Returns: A string formatted to two decimal places. If the value is 0, returns "NaN".
+    /// - Returns: A string formatted to two decimal places.
     func toCHFstring() -> String {
-        if self == 0 {
-            "NaN"
-        } else {
-            .init(format: "%.2f", self)
-        }
+        .init(format: "%.2f", self)
     }
 }
