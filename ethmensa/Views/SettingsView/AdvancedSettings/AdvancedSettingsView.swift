@@ -74,9 +74,13 @@ struct AdvancedSettingsView: View {
             }
         }
         .environment(\.defaultMinListHeaderHeight, 0)
+        .navigationTitle("ADVANCED_SETTINGS")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
 #Preview {
-    AdvancedSettingsView()
+    NavigationStack {
+        AdvancedSettingsView()
+    }
 }
