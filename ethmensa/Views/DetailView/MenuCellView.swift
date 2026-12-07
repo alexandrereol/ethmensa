@@ -43,6 +43,8 @@ struct MealCellView: View {
 
     private struct MealNameAndPriceView: View {
 
+        @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
         var meal: Meal
 
         private var mealTypeImageAndColors: [MealType.ImageAndColor] {
@@ -53,33 +55,64 @@ struct MealCellView: View {
         }
 
         var body: some View {
-            HStack {
-                Text(meal.displayTitle)
-                    .bold()
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.5)
-                    .padding(.trailing, 4)
-                ForEach(mealTypeImageAndColors) { mealTypeImageAndColor in
-                    mealTypeImageAndColor.image
-                        .foregroundStyle(mealTypeImageAndColor.color)
-                        .fontWeight(.semibold)
-                        .accessibilityLabel(mealTypeImageAndColor.accessibilityLabel)
+            if dynamicTypeSize.isAccessibilitySize {
+                // One line can't hold the title, icons and price at accessibility sizes,
+                // so the price goes below and both wrap instead of truncating
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text(meal.displayTitle)
+                            .bold()
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.trailing, 4)
+                        icons
+                    }
+                    if let priceText = meal.price?.getString() {
+                        // A zero-width space after each slash lets the prices wrap between
+                        // amounts instead of in the middle of one, and a no-break space keeps
+                        // the last amount together with its currency
+                        Text(
+                            priceText
+                                .replacingOccurrences(of: "/", with: "/\u{200B}")
+                                .replacingOccurrences(of: " ", with: "\u{00A0}")
+                        )
+                            .font(.caption)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
-                ForEach(meatTypeImageAndColors) { meatTypeImageAndColor in
-                    meatTypeImageAndColor.image
-                        .resizable()
-                        .scaledToFit()
-                        .frame(height: 23)
-                        .foregroundStyle(meatTypeImageAndColor.color)
-                        .accessibilityLabel(meatTypeImageAndColor.accessibilityLabel)
-                }
-                Spacer()
-                if let priceText = meal.price?.getString() {
-                    Text(priceText)
-                        .font(.caption)
+            } else {
+                HStack {
+                    Text(meal.displayTitle)
+                        .bold()
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
+                        .padding(.trailing, 4)
+                    icons
+                    Spacer()
+                    if let priceText = meal.price?.getString() {
+                        Text(priceText)
+                            .font(.caption)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.5)
+                    }
                 }
+            }
+        }
+
+        @ViewBuilder
+        private var icons: some View {
+            ForEach(mealTypeImageAndColors) { mealTypeImageAndColor in
+                mealTypeImageAndColor.image
+                    .foregroundStyle(mealTypeImageAndColor.color)
+                    .fontWeight(.semibold)
+                    .accessibilityLabel(mealTypeImageAndColor.accessibilityLabel)
+            }
+            ForEach(meatTypeImageAndColors) { meatTypeImageAndColor in
+                meatTypeImageAndColor.image
+                    .resizable()
+                    .scaledToFit()
+                    .frame(height: 23)
+                    .foregroundStyle(meatTypeImageAndColor.color)
+                    .accessibilityLabel(meatTypeImageAndColor.accessibilityLabel)
             }
         }
     }
@@ -96,6 +129,7 @@ struct MealCellView: View {
                     if let name = meal.name {
                         Text(name)
                             .bold()
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     if let description = meal.description {
                         Text(description)
