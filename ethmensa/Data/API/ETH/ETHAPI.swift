@@ -211,7 +211,8 @@ class ETHAPI: APIProtocol {
         } else {
             nil
         }
-        let mealPrice = Price(
+        // Closed lines come with an empty price array and show no price
+        let mealPrice = Price.ifAny(
             student: meal.mealPriceArray?.first?.price,
             staff: meal.mealPriceArray?.second?.price,
             extern: meal.mealPriceArray?.third?.price

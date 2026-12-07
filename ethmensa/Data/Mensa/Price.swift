@@ -30,34 +30,60 @@ class Price: Identifiable {
     /// The currency string.
     private let currencyString = " CHF"
 
+    /// Creates a price. A price of 0 or below means there is no price for that group and is stored as `nil`.
     init(
         student: Double? = nil,
         staff: Double? = nil,
         extern: Double? = nil
     ) {
         self.id = UUID()
-        self.student = student
-        self.staff = staff
-        self.extern = extern
+        self.student = student.flatMap { $0 > 0 ? $0 : nil }
+        self.staff = staff.flatMap { $0 > 0 ? $0 : nil }
+        self.extern = extern.flatMap { $0 > 0 ? $0 : nil }
     }
 
-    /// Returns the price as a string according to user settings.
-    func getString() -> String {
-        let fullString = [
-            (student ?? 0).toCHFstring(),
-            (staff ?? 0).toCHFstring(),
-            (extern ?? 0).toCHFstring()
-        ].joined(separator: "/") + currencyString
-#if !APPCLIP
-        return switch SettingsManager.shared.priceType {
-        case .all: fullString
-        case .student: ([student, staff, extern].compactMap { $0 }.first?.toCHFstring() ?? "NaN") + currencyString
-        case .staff: ([staff, extern].compactMap { $0 }.first?.toCHFstring() ?? "NaN") + currencyString
-        case .external: (extern?.toCHFstring() ?? "NaN") + currencyString
+    /// Creates a price only if at least one of the given prices is above 0.
+    ///
+    /// Some menus come with no prices or prices of 0 (for example closed lines), and such a dish shows no price.
+    static func ifAny(
+        student: Double?,
+        staff: Double?,
+        extern: Double?
+    ) -> Price? {
+        let price = Price(student: student, staff: staff, extern: extern)
+        return price.hasAny ? price : nil
+    }
+
+    /// Whether at least one group has a price.
+    var hasAny: Bool {
+        student != nil || staff != nil || extern != nil
+    }
+
+    /// Returns the price as a string according to user settings,
+    /// or `nil` if there is no price to show.
+    func getString() -> String? {
+        guard hasAny else {
+            return nil
         }
+#if !APPCLIP
+        let price: Double?
+        switch SettingsManager.shared.priceType {
+        case .all: return fullString
+        case .student: price = student ?? staff ?? extern
+        case .staff: price = staff ?? extern
+        case .external: price = extern
+        }
+        return price.map { $0.toCHFstring() + currencyString }
 #else
         return fullString
 #endif
+    }
+
+    /// All three prices, with a dash for a group without a price.
+    private var fullString: String {
+        [student, staff, extern]
+            .map { $0?.toCHFstring() ?? "–" }
+            .joined(separator: "/") + currencyString
     }
 }
 
